@@ -6,6 +6,8 @@
 `tmdb_id`、`tmdb_type`、可选 `tmdb_season`。仅支持电影与电视剧，不生成反向关系。
 未提供季号且存在不同目标时返回空关系；公共共享只插入缺失记录，不覆盖既有目标。
 
+`GET/POST /recognize/share` 由 Nginx 按访客地址与方法分别限流（`GET` 10r/s 含突发 20、`POST` 5r/s 含突发 15，另设 `POST` 全局应急熔断桶；经 Cloudflare 访问时仅信任官方代理网段恢复访客地址，超限返回 429），并在独立的 10 分钟 `/dev/shm` 缓存区中分别缓存 `GET` 与相同请求体的 `POST` 上报，变更媒体身份的纠错上报直接穿透更新 Redis。
+
 后台“媒体对应关系”支持按来源、ID、类型查询，并修正 TMDB 目标、季号或撤销错误关系。
 撤销会保留原记录，阻止旧实例重新共享；修改写入审计日志。实例正缓存最多一小时后刷新。
 部署时请同步 `docker/nginx.conf` 中 `/recognize/mapping` 的独立代理配置：禁止代理缓存，
@@ -54,7 +56,7 @@ docker run -d \
 ghcr.io/jxxghp/moviepilot-server:latest
 ```
 
-PostgreSQL、Redis 和服务端的完整编排示例见 [docker/docker-compose.yml](docker/docker-compose.yml)。数据库、连接池、Worker 与 Redis 参数说明见 [数据库配置文档](docs/DATABASE_CONFIG.md)。
+PostgreSQL、Redis 和服务端的完整编排示例见 [docker/docker-compose.yml](docker/docker-compose.yml)。数据库、连接池、Worker 与 Redis 参数说明见 [数据库配置文档](docs/DATABASE_CONFIG.md)，2 核单机千级 QPS 流量与洪峰架构演进复盘见 [架构演进文档](docs/ARCHITECTURE_EVOLUTION.md)。
 
 应用启动时会自动检查并创建缺失的数据表。默认监听 `0.0.0.0:3001`。
 
@@ -123,3 +125,7 @@ pytest tests
 ## 许可证
 
 许可证内容见 [docs/LICENSE](docs/LICENSE)。
+
+## 原生通行密钥域名关联
+
+官方统一节点的公开关联文件托管、自部署边界与正式签名验收见 [部署说明](docs/NATIVE_PASSKEYS.md)。普通 MoviePilot 自部署实例仍独立管理账号和认证，不需要另行部署中央账号服务。
